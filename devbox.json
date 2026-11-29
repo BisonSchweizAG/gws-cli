@@ -3,6 +3,6 @@
   "packages": [
     "osslsigncode@2.14",
     "gnumake@4.4.1",
-    "cosign@3.1.3"
+    "cosign@3.1.6"
   ]
 }
