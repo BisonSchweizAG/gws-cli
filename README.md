@@ -20,6 +20,24 @@ the [latest release](https://github.com/BisonSchweizAG/gws-cli/releases/latest) 
 go install github.com/bisonschweizag/gws-cli@latest
 ```
 
+### Verifying release artifacts
+
+Release archives are published with [SLSA build provenance](https://slsa.dev/) attestations. Verify a downloaded
+archive with the [GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify gws_<version>_<os>_<arch>.tar.gz --repo BisonSchweizAG/gws-cli
+```
+
+The `checksums.txt` file is additionally signed with [cosign](https://github.com/sigstore/cosign) (keyless):
+
+```bash
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity-regexp '^https://github.com/BisonSchweizAG/gws-cli/' \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+```
+
 ## Usage
 
 ### Global Flags
