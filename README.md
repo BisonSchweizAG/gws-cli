@@ -304,17 +304,15 @@ directory is left untouched.
 
 With `-x, --forward-x11` GUI apps started on the workstation open as windows on your machine. This needs:
 
-- **On Linux:** a running X server or XWayland session, which desktop sessions already provide.
-- **On macOS:** [XQuartz](https://www.xquartz.org/).
 - **On Windows:** an X server such as [VcXsrv](https://github.com/marchaesen/vcxsrv) or X410 listening on
   `localhost:0`, see [VcXsrv on Windows](#vcxsrv-on-windows).
   Set the local environment variable:
   `setx DISPLAY localhost:0.0`.
-- **From WSL:** WSLg already provides an X server, so run `ssh` from inside WSL. To reach a tunnel started by
-  `gws.exe` on Windows, enable mirrored networking (`networkingMode=mirrored` in `.wslconfig`) or run `gws` inside WSL.
+- **On Linux:** a running X server or XWayland session, which desktop sessions already provide.
+- **On macOS:** [XQuartz](https://www.xquartz.org/).
 
 X11 needs many round trips through the tunnel, so heavy apps (browsers, Electron, IDEs) can
-feel slow. For those, a remote desktop such as Xpra or VNC over a forwarded port works better.
+feel slow.
 
 ##### VcXsrv on Windows
 
