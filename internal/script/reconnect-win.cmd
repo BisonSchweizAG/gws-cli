@@ -14,7 +14,7 @@ if not defined DISPLAY set "DISPLAY=localhost:0.0"
 {{- end }}
 
 :reconnect_loop
-ssh {{ if .ForwardX11 }}-Y {{ end }}{{.User}}@{{.Host}} -p {{.Port}}{{ if .KnownHostsFile }} -o UserKnownHostsFile={{.KnownHostsFile}}{{ end }}
+ssh {{ if .ForwardX11 }}-Y {{ end }}{{ if .SSHConfigHost }}{{.SSHConfigHost}}{{ else }}{{.User}}@{{.Host}} -p {{.Port}}{{ end }}{{ if .KnownHostsFile }} -o UserKnownHostsFile={{.KnownHostsFile}}{{ end }}
 if %errorlevel% == 0 goto end
 cls
 echo Disconnected. Reconnecting in %RETRY_SECONDS% seconds...

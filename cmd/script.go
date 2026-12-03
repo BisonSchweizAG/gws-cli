@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -24,6 +25,7 @@ var (
 	flagForwardAgent    bool
 	flagForwardX11      bool
 	flagSSHConfigName   string
+	flagUseSSHConfig    bool
 )
 
 func init() {
@@ -34,8 +36,13 @@ func init() {
 	scriptsCmd.PersistentFlags().
 		BoolVarP(&flagForwardX11, "forward-x11", "x", false,
 			"Enable trusted X11 forwarding, so GUI apps on the workstation open on a local X server")
-	scriptsCmd.AddCommand(scriptsWinReconnectCmd)
-	scriptsCmd.AddCommand(scriptsUnixReconnectCmd)
+	for _, c := range []*cobra.Command{scriptsWinReconnectCmd, scriptsUnixReconnectCmd} {
+		c.Flags().BoolVarP(&flagUseSSHConfig, "use-ssh-config", "c", false,
+			"Connect through the ssh config host (see \"gws scripts ssh-config\") instead of user, host and port")
+		c.Flags().StringVarP(&flagSSHConfigName, "name", "n", "",
+			"Host of the ssh config entry used with --use-ssh-config (default: context name)")
+		scriptsCmd.AddCommand(c)
+	}
 	scriptsSSHConfigCmd.Flags().
 		BoolVarP(&flagUpdateSSHConfig, "update-ssh-config", "u", false,
 			"Add the \""+script.SSHConfigIncludeDirective+"\" directive to ~/.ssh/config if it is missing")
@@ -128,6 +135,19 @@ func warnMissingDisplay(cmd *cobra.Command) {
 		"and DISPLAY pointing to it. Run \"setx DISPLAY localhost:0.0\" and open a new terminal.")
 }
 
+// reconnectOptions builds the reconnect script options from the flags.
+func reconnectOptions(cmd *cobra.Command) (script.ReconnectOptions, error) {
+	if cmd.Flags().Changed("name") && !flagUseSSHConfig {
+		return script.ReconnectOptions{}, errors.New("--name requires --use-ssh-config")
+	}
+
+	return script.ReconnectOptions{
+		ForwardX11:    flagForwardX11,
+		UseSSHConfig:  flagUseSSHConfig,
+		SSHConfigHost: flagSSHConfigName,
+	}, nil
+}
+
 func defaultConfigDir() (string, error) {
 	_, configDir, _ := types.DefaultConfigPaths()
 	return configDir, nil
@@ -138,10 +158,15 @@ var scriptsWinReconnectCmd = &cobra.Command{
 	Use:   "win-reconnect-ssh",
 	Short: "Generate Windows ssh reconnect script",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		opts, err := reconnectOptions(cmd)
+		if err != nil {
+			return err
+		}
+
 		return runReconnectScript(
 			cmd,
 			args,
-			script.WindowsReconnectSSHWithOptions(script.ReconnectOptions{ForwardX11: flagForwardX11}),
+			script.WindowsReconnectSSHWithOptions(opts),
 			"💾 Writing SSH reconnect script for context %q on Windows to %s\n",
 			0o644,
 			defaultConfigDir,
@@ -154,10 +179,15 @@ var scriptsUnixReconnectCmd = &cobra.Command{
 	Use:   "bash-reconnect-ssh",
 	Short: "Generate bash ssh reconnect script",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		opts, err := reconnectOptions(cmd)
+		if err != nil {
+			return err
+		}
+
 		return runReconnectScript(
 			cmd,
 			args,
-			script.UnixReconnectSSHWithOptions(script.ReconnectOptions{ForwardX11: flagForwardX11}),
+			script.UnixReconnectSSHWithOptions(opts),
 			"💾 Writing SSH bash reconnect script for context %q to %s\n",
 			0o755,
 			defaultConfigDir,

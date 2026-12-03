@@ -18,11 +18,11 @@ const (
 
 func TestWindowsReconnectSSH(t *testing.T) {
 	tests := []struct {
-		name       string
-		fileName   string
-		cfg        *types.Config
-		forwardX11 bool
-		want       string
+		name     string
+		fileName string
+		cfg      *types.Config
+		opts     ReconnectOptions
+		want     string
 	}{
 		{
 			name: "Basic Configuration",
@@ -137,7 +137,7 @@ goto reconnect_loop
 					},
 				},
 			},
-			forwardX11: true,
+			opts: ReconnectOptions{ForwardX11: true},
 			want: `REM gws-ssh-with-reconnect-test-context.cmd
 @echo off
 setlocal
@@ -162,13 +162,121 @@ goto reconnect_loop
 
 :end`,
 		},
+		{
+			name: "With UseSSHConfig",
+			cfg: &types.Config{
+				CurrentContextName: "test-context",
+				Contexts: map[string]*types.Context{
+					"test-context": {
+						Host:           "example.com",
+						Port:           22,
+						User:           "user",
+						KnownHostsFile: "/path/to/known_hosts",
+					},
+				},
+			},
+			opts: ReconnectOptions{UseSSHConfig: true},
+			want: `REM gws-ssh-with-reconnect-test-context.cmd
+@echo off
+setlocal
+
+REM This script automatically reconnects to an SSH server when the connection drops.
+REM It continuously attempts to establish an SSH connection and retries after a specified delay if disconnected.
+
+REM The number of seconds to wait before retrying the connection.
+set "RETRY_SECONDS=3"
+
+:reconnect_loop
+ssh test-context -o UserKnownHostsFile=/path/to/known_hosts
+if %errorlevel% == 0 goto end
+cls
+echo Disconnected. Reconnecting in %RETRY_SECONDS% seconds...
+timeout /t %RETRY_SECONDS% /nobreak
+cls
+goto reconnect_loop
+
+:end`,
+		},
+		{
+			name: "With UseSSHConfig, SSHConfigHost and ForwardX11",
+			cfg: &types.Config{
+				CurrentContextName: "test-context",
+				Contexts: map[string]*types.Context{
+					"test-context": {
+						Host:           "example.com",
+						Port:           22,
+						User:           "user",
+						KnownHostsFile: "/path/to/known_hosts",
+					},
+				},
+			},
+			opts: ReconnectOptions{UseSSHConfig: true, SSHConfigHost: "my-ws", ForwardX11: true},
+			want: `REM gws-ssh-with-reconnect-test-context.cmd
+@echo off
+setlocal
+
+REM This script automatically reconnects to an SSH server when the connection drops.
+REM It continuously attempts to establish an SSH connection and retries after a specified delay if disconnected.
+
+REM The number of seconds to wait before retrying the connection.
+set "RETRY_SECONDS=3"
+
+REM X11 forwarding needs a local X server (e.g. VcXsrv or X410) listening on DISPLAY.
+if not defined DISPLAY set "DISPLAY=localhost:0.0"
+
+:reconnect_loop
+ssh -Y my-ws -o UserKnownHostsFile=/path/to/known_hosts
+if %errorlevel% == 0 goto end
+cls
+echo Disconnected. Reconnecting in %RETRY_SECONDS% seconds...
+timeout /t %RETRY_SECONDS% /nobreak
+cls
+goto reconnect_loop
+
+:end`,
+		},
+		{
+			name: "SSHConfigHost without UseSSHConfig is ignored",
+			cfg: &types.Config{
+				CurrentContextName: "test-context",
+				Contexts: map[string]*types.Context{
+					"test-context": {
+						Host:           "example.com",
+						Port:           22,
+						User:           "user",
+						KnownHostsFile: "/path/to/known_hosts",
+					},
+				},
+			},
+			opts: ReconnectOptions{SSHConfigHost: "my-ws"},
+			want: `REM gws-ssh-with-reconnect-test-context.cmd
+@echo off
+setlocal
+
+REM This script automatically reconnects to an SSH server when the connection drops.
+REM It continuously attempts to establish an SSH connection and retries after a specified delay if disconnected.
+
+REM The number of seconds to wait before retrying the connection.
+set "RETRY_SECONDS=3"
+
+:reconnect_loop
+ssh user@example.com -p 22 -o UserKnownHostsFile=/path/to/known_hosts
+if %errorlevel% == 0 goto end
+cls
+echo Disconnected. Reconnecting in %RETRY_SECONDS% seconds...
+timeout /t %RETRY_SECONDS% /nobreak
+cls
+goto reconnect_loop
+
+:end`,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_ = tt.cfg.SwitchContext(tt.cfg.CurrentContextName, false)
 
-			_, content, err := WindowsReconnectSSHWithOptions(ReconnectOptions{ForwardX11: tt.forwardX11})(tt.cfg, tt.fileName)
+			_, content, err := WindowsReconnectSSHWithOptions(tt.opts)(tt.cfg, tt.fileName)
 			if err != nil {
 				t.Fatalf("WindowsReconnectSSH() error = %v", err)
 			}
@@ -192,11 +300,11 @@ goto reconnect_loop
 
 func TestUnixReconnectSSH(t *testing.T) {
 	tests := []struct {
-		name       string
-		fileName   string
-		cfg        *types.Config
-		forwardX11 bool
-		want       string
+		name     string
+		fileName string
+		cfg      *types.Config
+		opts     ReconnectOptions
+		want     string
 	}{
 		{
 			name: "Basic Configuration",
@@ -308,7 +416,7 @@ done`,
 					},
 				},
 			},
-			forwardX11: true,
+			opts: ReconnectOptions{ForwardX11: true},
 			want: `#!/bin/bash
 # gws-ssh-with-reconnect-test-context.sh
 
@@ -329,13 +437,81 @@ while true; do
     clear
 done`,
 		},
+		{
+			name: "With UseSSHConfig",
+			cfg: &types.Config{
+				CurrentContextName: "test-context",
+				Contexts: map[string]*types.Context{
+					"test-context": {
+						Host:           "example.com",
+						Port:           22,
+						User:           "user",
+						KnownHostsFile: "/path/to/known_hosts",
+					},
+				},
+			},
+			opts: ReconnectOptions{UseSSHConfig: true},
+			want: `#!/bin/bash
+# gws-ssh-with-reconnect-test-context.sh
+
+# This script automatically reconnects to an SSH server when the connection drops.
+# It continuously attempts to establish an SSH connection and retries after a specified delay if disconnected.
+
+# The number of seconds to wait before retrying the connection.
+RETRY_SECONDS=3
+
+while true; do
+    ssh test-context -o UserKnownHostsFile=/path/to/known_hosts
+    if [ $? -eq 0 ]; then
+        break
+    fi
+    clear
+    echo "Disconnected. Reconnecting in $RETRY_SECONDS seconds..."
+    sleep $RETRY_SECONDS
+    clear
+done`,
+		},
+		{
+			name: "With UseSSHConfig, SSHConfigHost and ForwardX11",
+			cfg: &types.Config{
+				CurrentContextName: "test-context",
+				Contexts: map[string]*types.Context{
+					"test-context": {
+						Host:           "example.com",
+						Port:           22,
+						User:           "user",
+						KnownHostsFile: "/path/to/known_hosts",
+					},
+				},
+			},
+			opts: ReconnectOptions{UseSSHConfig: true, SSHConfigHost: "my-ws", ForwardX11: true},
+			want: `#!/bin/bash
+# gws-ssh-with-reconnect-test-context.sh
+
+# This script automatically reconnects to an SSH server when the connection drops.
+# It continuously attempts to establish an SSH connection and retries after a specified delay if disconnected.
+
+# The number of seconds to wait before retrying the connection.
+RETRY_SECONDS=3
+
+while true; do
+    ssh -Y my-ws -o UserKnownHostsFile=/path/to/known_hosts
+    if [ $? -eq 0 ]; then
+        break
+    fi
+    clear
+    echo "Disconnected. Reconnecting in $RETRY_SECONDS seconds..."
+    sleep $RETRY_SECONDS
+    clear
+done`,
+		},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			_ = tt.cfg.SwitchContext(tt.cfg.CurrentContextName, false)
 
-			_, content, err := UnixReconnectSSHWithOptions(ReconnectOptions{ForwardX11: tt.forwardX11})(tt.cfg, tt.fileName)
+			_, content, err := UnixReconnectSSHWithOptions(tt.opts)(tt.cfg, tt.fileName)
 			if err != nil {
 				t.Fatalf("UnixReconnectSSH() error = %v", err)
 			}
