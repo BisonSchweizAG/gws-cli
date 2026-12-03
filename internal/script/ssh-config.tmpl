@@ -8,6 +8,10 @@ Host {{.Name}}
 {{- if .ForwardAgent}}
   ForwardAgent yes
 {{- end}}
+{{- if .ForwardX11}}
+  ForwardX11 yes
+  ForwardX11Trusted yes
+{{- end}}
   Compression yes
   TCPKeepAlive yes
   ServerAliveInterval 60

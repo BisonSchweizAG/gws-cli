@@ -3,6 +3,7 @@ package cmd
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/spf13/cobra"
 
@@ -21,6 +22,7 @@ var (
 	flagSaveToDefault   bool
 	flagUpdateSSHConfig bool
 	flagForwardAgent    bool
+	flagForwardX11      bool
 	flagSSHConfigName   string
 )
 
@@ -29,6 +31,9 @@ func init() {
 	scriptsCmd.PersistentFlags().StringVarP(&flagOutput, "output", "o", "", "Output file (default stdout)")
 	scriptsCmd.PersistentFlags().
 		BoolVarP(&flagSaveToDefault, "save", "s", false, "Save the script to the default config location")
+	scriptsCmd.PersistentFlags().
+		BoolVarP(&flagForwardX11, "forward-x11", "x", false,
+			"Enable trusted X11 forwarding, so GUI apps on the workstation open on a local X server")
 	scriptsCmd.AddCommand(scriptsWinReconnectCmd)
 	scriptsCmd.AddCommand(scriptsUnixReconnectCmd)
 	scriptsSSHConfigCmd.Flags().
@@ -113,6 +118,16 @@ func handleSSHConfigInclude(cmd *cobra.Command) error {
 	return nil
 }
 
+// warnMissingDisplay hints that Windows OpenSSH only forwards X11 when DISPLAY
+// is set. An ssh config cannot set it, unlike the reconnect script.
+func warnMissingDisplay(cmd *cobra.Command) {
+	if !flagForwardX11 || runtime.GOOS != "windows" || os.Getenv("DISPLAY") != "" {
+		return
+	}
+	cmd.PrintErrln("🚨 DISPLAY is not set: ssh forwards X11 only with a local X server (e.g. VcXsrv or X410) " +
+		"and DISPLAY pointing to it. Run \"setx DISPLAY localhost:0.0\" and open a new terminal.")
+}
+
 func defaultConfigDir() (string, error) {
 	_, configDir, _ := types.DefaultConfigPaths()
 	return configDir, nil
@@ -126,7 +141,7 @@ var scriptsWinReconnectCmd = &cobra.Command{
 		return runReconnectScript(
 			cmd,
 			args,
-			script.WindowsReconnectSSH,
+			script.WindowsReconnectSSHWithOptions(script.ReconnectOptions{ForwardX11: flagForwardX11}),
 			"💾 Writing SSH reconnect script for context %q on Windows to %s\n",
 			0o644,
 			defaultConfigDir,
@@ -142,7 +157,7 @@ var scriptsUnixReconnectCmd = &cobra.Command{
 		return runReconnectScript(
 			cmd,
 			args,
-			script.UnixReconnectSSH,
+			script.UnixReconnectSSHWithOptions(script.ReconnectOptions{ForwardX11: flagForwardX11}),
 			"💾 Writing SSH bash reconnect script for context %q to %s\n",
 			0o755,
 			defaultConfigDir,
@@ -158,10 +173,16 @@ var scriptsSSHConfigCmd = &cobra.Command{
 			return err
 		}
 
+		warnMissingDisplay(cmd)
+
 		return runReconnectScript(
 			cmd,
 			args,
-			script.SSHConfigWithOptions(flagForwardAgent, flagSSHConfigName),
+			script.SSHConfigWithOptions(script.SSHConfigOptions{
+				ForwardAgent: flagForwardAgent,
+				ForwardX11:   flagForwardX11,
+				HostName:     flagSSHConfigName,
+			}),
 			"💾 Writing SSH config for context %q to %s\n",
 			0o600,
 			script.SSHConfigDir,

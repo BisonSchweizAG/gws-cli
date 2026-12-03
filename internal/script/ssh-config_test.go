@@ -14,6 +14,7 @@ func TestSSHConfig(t *testing.T) {
 		fileName     string
 		context      *types.Context
 		forwardAgent bool
+		forwardX11   bool
 		hostName     string
 		wantName     string
 		want         string
@@ -78,6 +79,27 @@ func TestSSHConfig(t *testing.T) {
   ServerAliveCountMax 10`,
 		},
 		{
+			name: "With forward x11",
+			context: &types.Context{
+				Host: "example.com",
+				Port: 2222,
+				User: "user",
+			},
+			forwardX11: true,
+			wantName:   "gws-test-context",
+			want: `Host test-context
+  HostName example.com
+  Port 2222
+  User user
+
+  ForwardX11 yes
+  ForwardX11Trusted yes
+  Compression yes
+  TCPKeepAlive yes
+  ServerAliveInterval 60
+  ServerAliveCountMax 10`,
+		},
+		{
 			name: "With name override",
 			context: &types.Context{
 				Host: "example.com",
@@ -125,7 +147,11 @@ func TestSSHConfig(t *testing.T) {
 			}
 			_ = cfg.SwitchContext(cfg.CurrentContextName, false)
 
-			name, content, err := SSHConfigWithOptions(tt.forwardAgent, tt.hostName)(cfg, tt.fileName)
+			name, content, err := SSHConfigWithOptions(SSHConfigOptions{
+				ForwardAgent: tt.forwardAgent,
+				ForwardX11:   tt.forwardX11,
+				HostName:     tt.hostName,
+			})(cfg, tt.fileName)
 			if err != nil {
 				t.Fatalf("SSHConfig() error = %v", err)
 			}

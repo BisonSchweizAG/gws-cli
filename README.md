@@ -220,10 +220,11 @@ gws scripts win-reconnect-ssh -s
 gws scripts win-reconnect-ssh -o ./reconnect.bat
 ```
 
-| Flag           | Description                                    |
-|----------------|------------------------------------------------|
-| `-o, --output` | Output file (default: stdout)                  |
-| `-s, --save`   | Save the script to the default config location |
+| Flag                | Description                                                                     |
+|---------------------|---------------------------------------------------------------------------------|
+| `-o, --output`      | Output file (default: stdout)                                                   |
+| `-s, --save`        | Save the script to the default config location                                  |
+| `-x, --forward-x11` | Enable trusted X11 forwarding (`ssh -Y`), see [X11 forwarding](#x11-forwarding) |
 
 #### `gws scripts bash-reconnect-ssh [context]`
 
@@ -235,10 +236,11 @@ gws scripts bash-reconnect-ssh -s
 gws scripts bash-reconnect-ssh -o ./reconnect.sh
 ```
 
-| Flag           | Description                                    |
-|----------------|------------------------------------------------|
-| `-o, --output` | Output file (default: stdout)                  |
-| `-s, --save`   | Save the script to the default config location |
+| Flag                | Description                                                                     |
+|---------------------|---------------------------------------------------------------------------------|
+| `-o, --output`      | Output file (default: stdout)                                                   |
+| `-s, --save`        | Save the script to the default config location                                  |
+| `-x, --forward-x11` | Enable trusted X11 forwarding (`ssh -Y`), see [X11 forwarding](#x11-forwarding) |
 
 #### `gws scripts ssh-config [context]`
 
@@ -256,6 +258,7 @@ gws scripts ssh-config -s --update-ssh-config
 | `-s, --save`          | Save the snippet to `~/.ssh/config.d`                           |
 | `-u, --update-ssh-config` | Add `Include config.d/*` to `~/.ssh/config` if it is missing |
 | `-a, --forward-agent` | Add `ForwardAgent yes` to the generated snippet                 |
+| `-x, --forward-x11`   | Add `ForwardX11 yes` and `ForwardX11Trusted yes` to the generated snippet |
 | `-n, --name`          | Host name of the generated snippet (default: context name)      |
 
 The generated snippet is written to stdout by default. With `-s` the file is saved as `gws-<context>` in
@@ -265,6 +268,22 @@ For snippets in `~/.ssh/config.d` to be picked up by `ssh`, the main `~/.ssh/con
 command never changes `~/.ssh/config` on its own: if the include is missing, a warning is printed. Use
 `--update-ssh-config` to prepend `Include config.d/*` to `~/.ssh/config`. An already present include of a `config.d`
 directory is left untouched.
+
+#### X11 forwarding
+
+With `-x, --forward-x11` GUI apps started on the workstation open as windows on your machine. This needs:
+
+- **On the workstation:** `X11Forwarding yes` in `/etc/ssh/sshd_config` and `xauth` installed.
+- **On Linux:** a running X server or XWayland session, which desktop sessions already provide.
+- **On macOS:** [XQuartz](https://www.xquartz.org/).
+- **On Windows:** an X server such as [VcXsrv](https://github.com/marchaesen/vcxsrv) or X410 listening on
+  `localhost:0`. The Windows reconnect script sets `DISPLAY=localhost:0.0` if it is unset. With the ssh config
+  snippet, set it yourself once: `setx DISPLAY localhost:0.0`.
+- **From WSL:** WSLg already provides an X server, so run `ssh` from inside WSL. To reach a tunnel started by
+  `gws.exe` on Windows, enable mirrored networking (`networkingMode=mirrored` in `.wslconfig`) or run `gws` inside WSL.
+
+X11 needs many round trips through the tunnel, so heavy apps (browsers, Electron, IDEs) can
+feel slow. For those, a remote desktop such as Xpra or VNC over a forwarded port works better.
 
 #### `gws login`
 

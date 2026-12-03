@@ -8,7 +8,7 @@
 RETRY_SECONDS=3
 
 while true; do
-    ssh {{.User}}@{{.Host}} -p {{.Port}}{{ if .KnownHostsFile }} -o UserKnownHostsFile={{.KnownHostsFile}}{{ end }}
+    ssh {{ if .ForwardX11 }}-Y {{ end }}{{.User}}@{{.Host}} -p {{.Port}}{{ if .KnownHostsFile }} -o UserKnownHostsFile={{.KnownHostsFile}}{{ end }}
     if [ $? -eq 0 ]; then
         break
     fi

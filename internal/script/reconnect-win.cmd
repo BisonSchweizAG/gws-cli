@@ -7,9 +7,14 @@ REM It continuously attempts to establish an SSH connection and retries after a 
 
 REM The number of seconds to wait before retrying the connection.
 set "RETRY_SECONDS=3"
+{{- if .ForwardX11 }}
+
+REM X11 forwarding needs a local X server (e.g. VcXsrv or X410) listening on DISPLAY.
+if not defined DISPLAY set "DISPLAY=localhost:0.0"
+{{- end }}
 
 :reconnect_loop
-ssh {{.User}}@{{.Host}} -p {{.Port}}{{ if .KnownHostsFile }} -o UserKnownHostsFile={{.KnownHostsFile}}{{ end }}
+ssh {{ if .ForwardX11 }}-Y {{ end }}{{.User}}@{{.Host}} -p {{.Port}}{{ if .KnownHostsFile }} -o UserKnownHostsFile={{.KnownHostsFile}}{{ end }}
 if %errorlevel% == 0 goto end
 cls
 echo Disconnected. Reconnecting in %RETRY_SECONDS% seconds...
