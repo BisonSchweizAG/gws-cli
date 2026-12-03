@@ -20,21 +20,31 @@ var sshConfigTemplate string
 const SSHConfigIncludeDirective = "Include config.d/*"
 
 func SSHConfig(cfg *types.Config, fileName string) (name string, content []byte, err error) {
-	return SSHConfigWithForwardAgent(false)(cfg, fileName)
+	return SSHConfigWithOptions(SSHConfigOptions{})(cfg, fileName)
 }
 
 // SSHConfigWithForwardAgent returns an ssh config generator that optionally
 // adds the "ForwardAgent yes" directive to the generated snippet.
 func SSHConfigWithForwardAgent(forwardAgent bool) func(*types.Config, string) (string, []byte, error) {
-	return SSHConfigWithOptions(forwardAgent, "")
+	return SSHConfigWithOptions(SSHConfigOptions{ForwardAgent: forwardAgent})
 }
 
-// SSHConfigWithOptions returns an ssh config generator that optionally adds the
-// "ForwardAgent yes" directive and overrides the host name of the generated
-// snippet. An empty hostName falls back to the current context name.
-func SSHConfigWithOptions(forwardAgent bool, hostName string) func(*types.Config, string) (string, []byte, error) {
+// SSHConfigOptions controls the optional parts of a generated ssh config snippet.
+type SSHConfigOptions struct {
+	// ForwardAgent adds the "ForwardAgent yes" directive.
+	ForwardAgent bool
+	// ForwardX11 adds the "ForwardX11 yes" and "ForwardX11Trusted yes" directives.
+	ForwardX11 bool
+	// HostName overrides the Host of the snippet. Empty falls back to the
+	// current context name.
+	HostName string
+}
+
+// SSHConfigWithOptions returns an ssh config generator that applies the given
+// options to the generated snippet.
+func SSHConfigWithOptions(opts SSHConfigOptions) func(*types.Config, string) (string, []byte, error) {
 	return func(cfg *types.Config, fileName string) (name string, content []byte, err error) {
-		configName := hostName
+		configName := opts.HostName
 		if configName == "" {
 			configName = cfg.CurrentContextName
 		}
@@ -44,7 +54,8 @@ func SSHConfigWithOptions(forwardAgent bool, hostName string) func(*types.Config
 		}
 
 		return renderNamed(sshConfigTemplate, cfg, fileName, "gws", "", func(ctx *NamedContext) {
-			ctx.ForwardAgent = forwardAgent
+			ctx.ForwardAgent = opts.ForwardAgent
+			ctx.ForwardX11 = opts.ForwardX11
 			ctx.Name = configName
 		})
 	}

@@ -1,8 +1,10 @@
 package cmd
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
+	"runtime"
 
 	"github.com/spf13/cobra"
 
@@ -21,7 +23,9 @@ var (
 	flagSaveToDefault   bool
 	flagUpdateSSHConfig bool
 	flagForwardAgent    bool
+	flagForwardX11      bool
 	flagSSHConfigName   string
+	flagUseSSHConfig    bool
 )
 
 func init() {
@@ -29,8 +33,16 @@ func init() {
 	scriptsCmd.PersistentFlags().StringVarP(&flagOutput, "output", "o", "", "Output file (default stdout)")
 	scriptsCmd.PersistentFlags().
 		BoolVarP(&flagSaveToDefault, "save", "s", false, "Save the script to the default config location")
-	scriptsCmd.AddCommand(scriptsWinReconnectCmd)
-	scriptsCmd.AddCommand(scriptsUnixReconnectCmd)
+	scriptsCmd.PersistentFlags().
+		BoolVarP(&flagForwardX11, "forward-x11", "x", false,
+			"Enable trusted X11 forwarding, so GUI apps on the workstation open on a local X server")
+	for _, c := range []*cobra.Command{scriptsWinReconnectCmd, scriptsUnixReconnectCmd} {
+		c.Flags().BoolVarP(&flagUseSSHConfig, "use-ssh-config", "c", false,
+			"Connect through the ssh config host (see \"gws scripts ssh-config\") instead of user, host and port")
+		c.Flags().StringVarP(&flagSSHConfigName, "name", "n", "",
+			"Host of the ssh config entry used with --use-ssh-config (default: context name)")
+		scriptsCmd.AddCommand(c)
+	}
 	scriptsSSHConfigCmd.Flags().
 		BoolVarP(&flagUpdateSSHConfig, "update-ssh-config", "u", false,
 			"Add the \""+script.SSHConfigIncludeDirective+"\" directive to ~/.ssh/config if it is missing")
@@ -113,6 +125,29 @@ func handleSSHConfigInclude(cmd *cobra.Command) error {
 	return nil
 }
 
+// warnMissingDisplay hints that Windows OpenSSH only forwards X11 when DISPLAY
+// is set. An ssh config cannot set it, unlike the reconnect script.
+func warnMissingDisplay(cmd *cobra.Command) {
+	if !flagForwardX11 || runtime.GOOS != "windows" || os.Getenv("DISPLAY") != "" {
+		return
+	}
+	cmd.PrintErrln("🚨 DISPLAY is not set: ssh forwards X11 only with a local X server (e.g. VcXsrv or X410) " +
+		"and DISPLAY pointing to it. Run \"setx DISPLAY localhost:0.0\" and open a new terminal.")
+}
+
+// reconnectOptions builds the reconnect script options from the flags.
+func reconnectOptions(cmd *cobra.Command) (script.ReconnectOptions, error) {
+	if cmd.Flags().Changed("name") && !flagUseSSHConfig {
+		return script.ReconnectOptions{}, errors.New("--name requires --use-ssh-config")
+	}
+
+	return script.ReconnectOptions{
+		ForwardX11:    flagForwardX11,
+		UseSSHConfig:  flagUseSSHConfig,
+		SSHConfigHost: flagSSHConfigName,
+	}, nil
+}
+
 func defaultConfigDir() (string, error) {
 	_, configDir, _ := types.DefaultConfigPaths()
 	return configDir, nil
@@ -123,10 +158,15 @@ var scriptsWinReconnectCmd = &cobra.Command{
 	Use:   "win-reconnect-ssh",
 	Short: "Generate Windows ssh reconnect script",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		opts, err := reconnectOptions(cmd)
+		if err != nil {
+			return err
+		}
+
 		return runReconnectScript(
 			cmd,
 			args,
-			script.WindowsReconnectSSH,
+			script.WindowsReconnectSSHWithOptions(opts),
 			"💾 Writing SSH reconnect script for context %q on Windows to %s\n",
 			0o644,
 			defaultConfigDir,
@@ -139,10 +179,15 @@ var scriptsUnixReconnectCmd = &cobra.Command{
 	Use:   "bash-reconnect-ssh",
 	Short: "Generate bash ssh reconnect script",
 	RunE: func(cmd *cobra.Command, args []string) error {
+		opts, err := reconnectOptions(cmd)
+		if err != nil {
+			return err
+		}
+
 		return runReconnectScript(
 			cmd,
 			args,
-			script.UnixReconnectSSH,
+			script.UnixReconnectSSHWithOptions(opts),
 			"💾 Writing SSH bash reconnect script for context %q to %s\n",
 			0o755,
 			defaultConfigDir,
@@ -158,10 +203,16 @@ var scriptsSSHConfigCmd = &cobra.Command{
 			return err
 		}
 
+		warnMissingDisplay(cmd)
+
 		return runReconnectScript(
 			cmd,
 			args,
-			script.SSHConfigWithOptions(flagForwardAgent, flagSSHConfigName),
+			script.SSHConfigWithOptions(script.SSHConfigOptions{
+				ForwardAgent: flagForwardAgent,
+				ForwardX11:   flagForwardX11,
+				HostName:     flagSSHConfigName,
+			}),
 			"💾 Writing SSH config for context %q to %s\n",
 			0o600,
 			script.SSHConfigDir,
