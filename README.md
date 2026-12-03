@@ -304,32 +304,25 @@ directory is left untouched.
 
 With `-x, --forward-x11` GUI apps started on the workstation open as windows on your machine. This needs:
 
-- **On the workstation:** `X11Forwarding yes` in `/etc/ssh/sshd_config` and `xauth` installed.
+- **On Windows:** an X server such as [VcXsrv](https://github.com/marchaesen/vcxsrv) or X410 listening on
+  `localhost:0`, see [VcXsrv on Windows](#vcxsrv-on-windows).
+  Set the local environment variable:
+  `setx DISPLAY localhost:0.0`.
 - **On Linux:** a running X server or XWayland session, which desktop sessions already provide.
 - **On macOS:** [XQuartz](https://www.xquartz.org/).
-- **On Windows:** an X server such as [VcXsrv](https://github.com/marchaesen/vcxsrv) or X410 listening on
-  `localhost:0`, see [VcXsrv on Windows](#vcxsrv-on-windows). The Windows reconnect script sets
-  `DISPLAY=localhost:0.0` if it is unset. With the ssh config snippet, set it yourself once:
-  `setx DISPLAY localhost:0.0`.
-- **From WSL:** WSLg already provides an X server, so run `ssh` from inside WSL. To reach a tunnel started by
-  `gws.exe` on Windows, enable mirrored networking (`networkingMode=mirrored` in `.wslconfig`) or run `gws` inside WSL.
 
 X11 needs many round trips through the tunnel, so heavy apps (browsers, Electron, IDEs) can
-feel slow. For those, a remote desktop such as Xpra or VNC over a forwarded port works better.
+feel slow.
 
 ##### VcXsrv on Windows
 
-Install VcXsrv with winget, or download the installer from the
-[releases page](https://github.com/marchaesen/vcxsrv/releases):
-
-```shell
-winget install marha.VcXsrv
-```
+Download the vcxsrv-xyz.installer.noadmin.exe from the
+[releases page](https://github.com/marchaesen/vcxsrv/releases). Choose installation directory `C:\workspace\VcXsrv`.
 
 Start it before you connect:
 
 ```shell
-"C:\Program Files\VcXsrv\vcxsrv.exe" :0 -multiwindow -ac
+"C:\workspace\VcXsrv\vcxsrv.exe" :0 -multiwindow -ac
 ```
 
 | Argument       | Description                                                                         |
@@ -345,9 +338,6 @@ over `localhost`, so deny the Windows Firewall prompt on first start to keep the
 
 The XLaunch wizard sets the same options: choose *Multiple windows*, display number `0`, and tick
 *Disable access control*.
-
-To start VcXsrv at login, press `Win+R`, open `shell:startup` and create a shortcut there with the command above as
-its target. VcXsrv then runs in the tray.
 
 Check the setup: connect with `ssh -Y` or the generated config, then run `echo $DISPLAY` on the workstation; it prints
 `localhost:10.0` or a higher display number. `xeyes` (package `x11-apps`) should open a window on Windows.
