@@ -43,8 +43,37 @@ jobs:
           # GitHub Security Tab integration.
           publish_results: true
 
+      # Upload the results as artifacts.
+      - name: "Upload artifact"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: SARIF file
+          path: results.sarif
+          retention-days: 5
+
+      # Upload the results to GitHub's code scanning dashboard.
+      - name: "Upload to code-scanning"
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          sarif_file: results.sarif
+
+  # Kept in a separate job: when publish_results is true, the Scorecard API
+  # rejects results (HTTP 400) if the analysis job contains `run` steps.
+  summary:
+    name: Scorecard summary
+    needs: analysis
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: "Download artifact"
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          name: SARIF file
+
       - name: "Job summary"
-        if: ${{ !cancelled() }}
         env:
           REPOSITORY: ${{ github.repository }}
         shell: bash
@@ -69,17 +98,3 @@ jobs:
               echo "❌ No \`results.sarif\` was produced."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
-
-      # Upload the results as artifacts.
-      - name: "Upload artifact"
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: SARIF file
-          path: results.sarif
-          retention-days: 5
-
-      # Upload the results to GitHub's code scanning dashboard.
-      - name: "Upload to code-scanning"
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
-        with:
-          sarif_file: results.sarif
