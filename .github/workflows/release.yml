@@ -70,12 +70,22 @@ jobs:
           SIGNING_CERT_PFX: ${{ secrets.SIGNING_CERT_PFX }}
 
       - name: Attest build provenance
+        id: attest
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: |
             dist/*.tar.gz
             dist/*.zip
             dist/checksums.txt
+
+      - name: Upload provenance bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG_NAME: ${{ github.event.inputs.tag_name }}
+          BUNDLE_PATH: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE_PATH" gws.intoto.jsonl
+          gh release upload "$TAG_NAME" gws.intoto.jsonl
 
   virustotal:
     needs: release
