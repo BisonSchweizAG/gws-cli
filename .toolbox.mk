@@ -11,7 +11,6 @@ $(TB_LOCALBIN):
 ## Tool Binaries
 TB_GOLANGCI_LINT ?= $(TB_LOCALBIN)/golangci-lint
 TB_GORELEASER ?= $(TB_LOCALBIN)/goreleaser
-TB_GOVERSIONINFO ?= $(TB_LOCALBIN)/goversioninfo
 TB_SEMVER ?= $(TB_LOCALBIN)/semver
 TB_SYFT ?= $(TB_LOCALBIN)/syft
 
@@ -20,8 +19,6 @@ TB_SYFT ?= $(TB_LOCALBIN)/syft
 TB_GOLANGCI_LINT_VERSION ?= v2.15.0
 # renovate: packageName=github.com/goreleaser/goreleaser/v2
 TB_GORELEASER_VERSION ?= v2.20.4
-# renovate: packageName=github.com/josephspurrier/goversioninfo/cmd/goversioninfo
-TB_GOVERSIONINFO_VERSION ?= v1.7.0
 # renovate: packageName=github.com/bakito/semver
 TB_SEMVER_VERSION ?= v1.1.13
 # renovate: packageName=github.com/anchore/syft/cmd/syft
@@ -36,10 +33,6 @@ tb.golangci-lint: ## Download golangci-lint locally if necessary.
 tb.goreleaser: ## Download goreleaser locally if necessary.
 	@test -s $(TB_GORELEASER) || \
 		GOBIN=$(TB_LOCALBIN) go install github.com/goreleaser/goreleaser/v2@$(TB_GORELEASER_VERSION)
-.PHONY: tb.goversioninfo
-tb.goversioninfo: ## Download goversioninfo locally if necessary.
-	@test -s $(TB_GOVERSIONINFO) || \
-		GOBIN=$(TB_LOCALBIN) go install github.com/josephspurrier/goversioninfo/cmd/goversioninfo@$(TB_GOVERSIONINFO_VERSION)
 .PHONY: tb.semver
 tb.semver: ## Download semver locally if necessary.
 	@test -s $(TB_SEMVER) || \
@@ -55,7 +48,6 @@ tb.reset:
 	@rm -f \
 		$(TB_GOLANGCI_LINT) \
 		$(TB_GORELEASER) \
-		$(TB_GOVERSIONINFO) \
 		$(TB_SEMVER) \
 		$(TB_SYFT)
 
@@ -65,7 +57,6 @@ tb.update: tb.reset
 	toolbox makefile --renovate -f $(TB_LOCALDIR)/Makefile \
 		github.com/golangci/golangci-lint/v2/cmd/golangci-lint \
 		github.com/goreleaser/goreleaser/v2 \
-		github.com/josephspurrier/goversioninfo/cmd/goversioninfo \
 		github.com/bakito/semver \
 		github.com/anchore/syft/cmd/syft
 ## toolbox - end

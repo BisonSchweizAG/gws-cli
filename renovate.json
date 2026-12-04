@@ -18,9 +18,18 @@
     ":gitSignOff",
     ":semanticCommits",
     ":enableVulnerabilityAlerts",
-    "helpers:pinGitHubActionDigests"
+    "helpers:pinGitHubActionDigests",
+    "customManagers:githubActionsVersions",
+    "customManagers:makefileVersions"
   ],
   "packageRules": [
+    {
+      "description": "Keep goreleaser in .toolbox.mk and workflows in sync",
+      "groupName": "goreleaser",
+      "matchPackageNames": [
+        "github.com/goreleaser/goreleaser/v2"
+      ]
+    },
     {
       "automerge": true,
       "matchManagers": [
@@ -33,7 +42,8 @@
     }
   ],
   "postUpdateOptions": [
-    "gomodTidy"
+    "gomodTidy",
+    "gomodUpdateImportPaths"
   ],
   "vulnerabilityAlerts": {
     "enabled": true,

@@ -16,8 +16,6 @@ builds:
     flags:
       - -trimpath
     hooks:
-      #pre:
-      #  - goversioninfo -platform-specific=true -icon=icon/icon.ico -skip-versioninfo=true
       post:
         - |
           sh -c 'if [ "{{ .Os }}" = "windows" ]; then 

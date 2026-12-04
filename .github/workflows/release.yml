@@ -16,6 +16,9 @@ jobs:
       contents: write
       id-token: write
       attestations: write
+    env:
+      # renovate: datasource=go depName=github.com/goreleaser/goreleaser/v2
+      GORELEASER_VERSION: v2.20.4
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,15 +56,17 @@ jobs:
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: 'go.mod'
+          cache: false
 
-      - name: Cache binaries
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: bin
-          key: release-${{ runner.os }}-bin-${{ hashFiles('.toolbox.mk') }}
+      - name: Install syft
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
 
       - name: Release
-        run: make release-ci
+        uses: goreleaser/goreleaser-action@a4f02ab5355a589de60d917a659ce617ed19b3de # v7.3.0
+        with:
+          distribution: goreleaser
+          version: ${{ env.GORELEASER_VERSION }}
+          args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           GOOGLE_OIDC_CLIENT_ID: ${{ secrets.GOOGLE_OIDC_CLIENT_ID }}
@@ -91,7 +96,7 @@ jobs:
     needs: release
     permissions:
       contents: write
-    uses: $/.github/workflows/virustotal.yaml
+    uses: ./.github/workflows/virustotal.yaml
     with:
       release_tag: ${{ github.event.inputs.tag_name || github.ref_name }}
     secrets:
