@@ -22,6 +22,8 @@ on:
       VT_API_KEY:
         required: true
 
+permissions: {}
+
 jobs:
   scan_release:
     runs-on: ubuntu-latest

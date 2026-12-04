@@ -51,11 +51,38 @@ jobs:
       - name: Test
         run: make test
 
+  fuzz:
+    name: fuzz ${{ matrix.target }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - package: ./internal/gcloud
+            target: FuzzParseWorkstationName
+          - package: ./internal/env
+            target: FuzzExpandEnv
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: "go.mod"
+
+      - name: Fuzz
+        env:
+          FUZZ_PACKAGE: ${{ matrix.package }}
+          FUZZ_TARGET: ${{ matrix.target }}
+        run: go test "$FUZZ_PACKAGE" -run='^$' -fuzz="^${FUZZ_TARGET}\$" -fuzztime=30s
+
   test-release:
     name: test release
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
       id-token: write
     steps:
       - name: Check out code into the Go module directory
