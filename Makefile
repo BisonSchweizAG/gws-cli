@@ -16,20 +16,20 @@ gofix:
 test:
 	go test ./... -v -coverpkg=./... -coverprofile=coverage.out
 
-release: tb.goreleaser tb.semver tb.syft tb.goversioninfo
+release: tb.goreleaser tb.semver tb.syft
 	@version=$$($(TB_SEMVER)); \
 	git tag -s $$version -m"Release $$version"; \
 	git push origin $$version
 	PATH=$(TB_LOCALBIN):$${PATH} $(TB_GORELEASER) --clean
 
-test-release: tb.goreleaser tb.syft tb.goversioninfo
+test-release: tb.goreleaser tb.syft
 	PATH=$(TB_LOCALBIN):$${PATH} GOOGLE_OIDC_CLIENT_ID=test-client GOOGLE_OIDC_CLIENT_SECRET=test-secret \
 	  $(TB_GORELEASER) --skip=publish --snapshot --clean
 
-test-release-ci: tb.goreleaser tb.syft tb.goversioninfo
+test-release-ci: tb.goreleaser tb.syft
 	PATH=$(TB_LOCALBIN):$${PATH} $(TB_GORELEASER) --skip=publish --snapshot --clean
 
-release-ci: tb.goreleaser tb.syft tb.goversioninfo
+release-ci: tb.goreleaser tb.syft
 	PATH=$(TB_LOCALBIN):$${PATH} $(TB_GORELEASER) --clean
 
 fmt: tb.golines tb.gofumpt
