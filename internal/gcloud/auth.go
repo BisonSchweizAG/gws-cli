@@ -67,6 +67,14 @@ func generatePKCE() (codeVerifier, codeChallenge string, err error) {
 	return codeVerifier, codeChallenge, nil
 }
 
+func generateState() (string, error) {
+	stateBytes := make([]byte, 16)
+	if _, err := rand.Read(stateBytes); err != nil {
+		return "", fmt.Errorf("failed to generate OAuth state: %w", err)
+	}
+	return base64.RawURLEncoding.EncodeToString(stateBytes), nil
+}
+
 // authResult carries a token or an error from the OAuth callback handler.
 type authResult struct {
 	token *oauth2.Token
@@ -120,10 +128,9 @@ func CodeLogin(ctx context.Context, cfg *types.Config) (oauth2.TokenSource, erro
 		return nil, err
 	}
 
-	state := "state"
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err == nil {
-		state = base64.RawURLEncoding.EncodeToString(b)
+	state, err := generateState()
+	if err != nil {
+		return nil, err
 	}
 
 	localOAuth := *oauthConfig
@@ -239,10 +246,9 @@ func Login(ctx context.Context, cfg *types.Config) (oauth2.TokenSource, error) {
 		return nil, err
 	}
 
-	state := "state"
-	b := make([]byte, 16)
-	if _, err := rand.Read(b); err == nil {
-		state = base64.RawURLEncoding.EncodeToString(b)
+	state, err := generateState()
+	if err != nil {
+		return nil, err
 	}
 
 	// Use a per-request copy so we don't race other callers that may rely on oauthConfig
