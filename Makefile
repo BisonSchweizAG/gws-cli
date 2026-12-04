@@ -14,7 +14,7 @@ gofix:
 
 # Run tests
 test:
-	go test ./... -v -coverprofile=coverage.out
+	go test ./... -v -coverpkg=./... -coverprofile=coverage.out
 
 release: tb.goreleaser tb.semver tb.syft tb.goversioninfo
 	@version=$$($(TB_SEMVER)); \

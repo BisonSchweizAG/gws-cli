@@ -1,0 +1,19 @@
+ignore:
+  - "main.go"
+  - "testdata/**"
+  - "internal/passwd/**"
+  - "internal/sessionend/sessionend.go"
+  - "internal/update/hide.go"
+  - "internal/gcloud/auth_unix.go"
+  - "cmd/browser.go"
+  - "internal/setup/setup.go"
+
+coverage:
+  status:
+    project:
+      default:
+        target: auto
+        threshold: 1%
+    patch:
+      default:
+        target: 70%
