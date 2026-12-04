@@ -1,3 +1,8 @@
+[![Go Version](https://img.shields.io/github/go-mod/go-version/BisonSchweizAG/gws-cli)](go.mod)
+[![Release](https://img.shields.io/github/v/release/BisonSchweizAG/gws-cli)](https://github.com/BisonSchweizAG/gws-cli/releases/latest)
+[![Codecov](https://codecov.io/gh/BisonSchweizAG/gws-cli/branch/main/graph/badge.svg)](https://codecov.io/gh/BisonSchweizAG/gws-cli)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/BisonSchweizAG/gws-cli/badge)](https://securityscorecards.dev/viewer/?uri=github.com/BisonSchweizAG/gws-cli)
+
 <div align="center">
   <img src="icon/icon.svg" alt="GWS Icon" width="100"/>
 </div>
