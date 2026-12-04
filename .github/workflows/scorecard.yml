@@ -43,6 +43,33 @@ jobs:
           # GitHub Security Tab integration.
           publish_results: true
 
+      - name: "Job summary"
+        if: ${{ !cancelled() }}
+        env:
+          REPOSITORY: ${{ github.repository }}
+        shell: bash
+        run: |
+          {
+            echo "### OpenSSF Scorecard"
+            echo ""
+            echo "[View full report](https://securityscorecards.dev/viewer/?uri=github.com/${REPOSITORY})"
+            echo ""
+            if [ -f results.sarif ]; then
+              echo "| Check | Result |"
+              echo "| --- | --- |"
+              jq -r '
+                .runs[0] as $run
+                | ([$run.tool.driver.rules[]? | {(.id): .name}] | add // {}) as $names
+                | ($run.results // []) | unique_by(.ruleId)[]
+                | "| \($names[.ruleId] // .ruleId) | \(.message.text | split("\n")[0] | gsub("\\|"; "\\|")) |"
+              ' results.sarif
+              echo ""
+              echo "_Only checks with findings are listed._"
+            else
+              echo "❌ No \`results.sarif\` was produced."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
       # Upload the results as artifacts.
       - name: "Upload artifact"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
