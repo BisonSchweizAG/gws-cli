@@ -22,7 +22,7 @@ TB_GORELEASER_VERSION ?= v2.20.6
 # renovate: packageName=github.com/bakito/semver
 TB_SEMVER_VERSION ?= v1.1.13
 # renovate: packageName=github.com/anchore/syft/cmd/syft
-TB_SYFT_VERSION ?= v1.57.2
+TB_SYFT_VERSION ?= v1.58.0
 
 ## Tool Installer
 .PHONY: tb.golangci-lint
