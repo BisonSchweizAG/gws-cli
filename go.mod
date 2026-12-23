@@ -8,7 +8,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.1
 	cloud.google.com/go/workstations v1.11.0
 	github.com/atotto/clipboard v0.1.4
-	github.com/bramvdbogaerde/go-scp v1.6.1
+	github.com/bramvdbogaerde/go-scp v1.6.2
 	github.com/go-playground/validator/v10 v10.30.6
 	github.com/gorilla/websocket v1.5.4-0.20250319132907-e064f32e3674
 	github.com/jedib0t/go-pretty/v6 v6.9.6
