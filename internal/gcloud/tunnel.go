@@ -29,11 +29,24 @@ import (
 )
 
 type tunnel struct {
-	headers http.Header
-	wsName  string
-	wsHost  string
-	client  *workstations.Client
+	headersMu    sync.RWMutex
+	headers      http.Header
+	wsName       string
+	wsHost       string
+	client       *workstations.Client
+	dialer       *websocket.Dialer
+	dialURL      func(context.Context, *websocket.Dialer, string, http.Header) (*websocket.Conn, *http.Response, error)
+	maxAttempts  int
+	backoff      time.Duration
+	refreshToken func(context.Context) error
 }
+
+const (
+	websocketHandshakeTimeout = 30 * time.Second
+	websocketMaxAttempts      = 5
+	websocketRetryBackoff     = 500 * time.Millisecond
+	websocketMaxRetryBackoff  = 8 * time.Second
+)
 
 func TCPTunnelWithPassphrase(ctx context.Context, cfg *types.Config, port int) error {
 	sshContext, c, _, ws, err := setup(ctx, cfg)
@@ -46,9 +59,10 @@ func TCPTunnelWithPassphrase(ctx context.Context, cfg *types.Config, port int) e
 		wsHost:  ws.GetHost(),
 		wsName:  ws.GetName(),
 		client:  c,
+		dialer:  newWebsocketDialer(),
 	}
 	go t.refreshAuthToken(ctx)
-	t.setAuthToken(ctx)
+	_ = t.setAuthToken(ctx)
 
 	p := sshContext.Port
 	if port != 0 {
@@ -90,7 +104,7 @@ func TCPTunnelWithPassphrase(ctx context.Context, cfg *types.Config, port int) e
 					continue
 				}
 				log.Log("🤝 Accepted TCP connection")
-				go t.handleConnection(clientConn)
+				go t.handleConnection(ctx, clientConn)
 			}
 		}
 	}()
@@ -234,34 +248,88 @@ func updateKnownHosts(sshContext *types.Context, knownHostLines []string) {
 	}
 }
 
-func (t *tunnel) connectWebsocket() (*websocket.Conn, error) {
+func (t *tunnel) connectWebsocket(ctx context.Context) (*websocket.Conn, error) {
 	wsURL := fmt.Sprintf("wss://%s/_workstation/tcp/%d", t.wsHost, 22)
-	// Establish a persistent WebSocket connection
-	conn, resp, err := websocket.DefaultDialer.Dial(wsURL, t.headers)
-	if err != nil {
-		if resp != nil {
-			body, _ := io.ReadAll(resp.Body)
-			defer closeIt(resp.Body)
-			log.Log(string(body))
-		}
-		log.Logf("🚨 Failed to connect to WebSocket %q: %v", wsURL, err)
-		return nil, err
+	maxAttempts := t.maxAttempts
+	if maxAttempts <= 0 {
+		maxAttempts = websocketMaxAttempts
 	}
-	return conn, nil
+	backoff := t.backoff
+	if backoff <= 0 {
+		backoff = websocketRetryBackoff
+	}
+
+	var lastErr error
+	refreshedToken := false
+	for attempt := 1; attempt <= maxAttempts; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+
+		conn, resp, err := t.dialWebsocket(ctx, wsURL)
+		if err == nil {
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
+			return conn, nil
+		}
+		if resp != nil {
+			var body []byte
+			if resp.Body != nil {
+				body, _ = io.ReadAll(resp.Body)
+				_ = resp.Body.Close()
+			}
+			if len(body) > 0 {
+				log.Log(string(body))
+			}
+			lastErr = fmt.Errorf("HTTP %s: %w", resp.Status, err)
+		} else {
+			lastErr = err
+		}
+
+		log.Logf("🚨 WebSocket connection attempt %d/%d to %q failed: %v", attempt, maxAttempts, wsURL, lastErr)
+
+		if resp != nil && (resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden) {
+			if refreshedToken {
+				return nil, lastErr
+			}
+			if attempt == maxAttempts {
+				return nil, lastErr
+			}
+			refreshedToken = true
+			if refreshErr := t.setAuthToken(ctx); refreshErr != nil {
+				return nil, fmt.Errorf("refresh WebSocket authentication token: %w", refreshErr)
+			}
+			continue
+		}
+
+		if !retryableWebsocketFailure(err, resp) || attempt == maxAttempts {
+			return nil, lastErr
+		}
+
+		delay := retryDelay(backoff, attempt-1)
+		log.Logf("🔁 Retrying WebSocket connection in %s", delay)
+		if err := waitForRetry(ctx, delay); err != nil {
+			return nil, err
+		}
+	}
+
+	return nil, fmt.Errorf("WebSocket connection failed after %d attempts: %w", maxAttempts, lastErr)
 }
 
 // handleConnection forwards data between the TCP client and the WebSocket connection.
-func (t *tunnel) handleConnection(clientConn net.Conn) {
-	wsConn, err := t.connectWebsocket()
+func (t *tunnel) handleConnection(ctx context.Context, clientConn net.Conn) {
+	defer closeIt(clientConn)
+
+	wsConn, err := t.connectWebsocket(ctx)
 	if err != nil {
 		return
 	}
 
 	// Create a local context to coordinate the shutdown of both goroutines
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
-	defer closeIt(clientConn)
 	defer closeIt(wsConn)
 
 	// Create a goroutine to send data from TCP client to WebSocket
@@ -320,21 +388,97 @@ func (t *tunnel) refreshAuthToken(ctx context.Context) {
 	for {
 		select {
 		case <-ticker.C:
-			t.setAuthToken(ctx)
+			_ = t.setAuthToken(ctx)
 		case <-ctx.Done():
 			return
 		}
 	}
 }
 
-func (t *tunnel) setAuthToken(ctx context.Context) {
+func (t *tunnel) setAuthToken(ctx context.Context) error {
+	if t.refreshToken != nil {
+		if err := t.refreshToken(ctx); err != nil {
+			log.Logf("🚨 Error generating token: %v", err)
+			return err
+		}
+		log.Log("🎫 Got new Tunnel Auth Token")
+		return nil
+	}
+	if t.client == nil {
+		return errors.New("workstation client is not initialized")
+	}
+
 	tr, err := t.client.GenerateAccessToken(ctx, &workstationspb.GenerateAccessTokenRequest{Workstation: t.wsName})
 	if err != nil {
 		log.Logf("🚨 Error generating token: %v", err)
-		return
+		return err
 	}
-	t.headers["Authorization"] = []string{"Bearer " + tr.GetAccessToken()}
+	t.headersMu.Lock()
+	if t.headers == nil {
+		t.headers = make(http.Header)
+	}
+	t.headers.Set("Authorization", "Bearer "+tr.GetAccessToken())
+	t.headersMu.Unlock()
 	log.Log("🎫 Got new Tunnel Auth Token")
+	return nil
+}
+
+func (t *tunnel) authHeaders() http.Header {
+	t.headersMu.RLock()
+	defer t.headersMu.RUnlock()
+	return t.headers.Clone()
+}
+
+func (t *tunnel) dialWebsocket(ctx context.Context, wsURL string) (*websocket.Conn, *http.Response, error) {
+	dialer := t.dialer
+	if dialer == nil {
+		dialer = newWebsocketDialer()
+	}
+	if t.dialURL != nil {
+		return t.dialURL(ctx, dialer, wsURL, t.authHeaders())
+	}
+	return dialer.DialContext(ctx, wsURL, t.authHeaders())
+}
+
+func newWebsocketDialer() *websocket.Dialer {
+	dialer := *websocket.DefaultDialer
+	dialer.HandshakeTimeout = websocketHandshakeTimeout
+	dialer.Proxy = http.ProxyFromEnvironment
+	return &dialer
+}
+
+func retryableWebsocketFailure(err error, resp *http.Response) bool {
+	if resp != nil {
+		return resp.StatusCode >= http.StatusInternalServerError && resp.StatusCode <= 599
+	}
+	if errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) {
+		return true
+	}
+	_, ok := errors.AsType[net.Error](err)
+	return ok
+}
+
+func retryDelay(initial time.Duration, retry int) time.Duration {
+	delay := initial
+	for range retry {
+		if delay >= websocketMaxRetryBackoff/2 {
+			return websocketMaxRetryBackoff
+		}
+		delay *= 2
+	}
+	return min(delay, websocketMaxRetryBackoff)
+}
+
+func waitForRetry(ctx context.Context, delay time.Duration) error {
+	timer := time.NewTimer(delay)
+	defer timer.Stop()
+
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-timer.C:
+		return nil
+	}
 }
 
 func closeIt(cl io.Closer) {
