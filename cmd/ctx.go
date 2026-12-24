@@ -47,6 +47,7 @@ var ctxCmd = &cobra.Command{
 }
 
 func init() {
+	rootCmd.AddCommand(ctxCmd)
 	ctxCmd.PersistentFlags().BoolVar(&flagCurrent, "current", false, "Print the current active context")
 }
 
@@ -63,10 +64,6 @@ func selectContext(cfg *types.Config) (string, error) {
 		return "", err
 	}
 	return m.selected, nil
-}
-
-func init() {
-	rootCmd.AddCommand(ctxCmd)
 }
 
 type ctxModel struct {

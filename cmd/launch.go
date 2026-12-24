@@ -18,6 +18,11 @@ import (
 // launchPort is the port to prepend to the workstation URL (default 80).
 var launchPort int
 
+func init() {
+	rootCmd.AddCommand(launchCmd)
+	launchCmd.Flags().IntVarP(&launchPort, "port", "p", 80, "The workstation port to use")
+}
+
 // openWorkstationURL fetches the workstation URL, logs it, and opens it in the browser.
 func openWorkstationURL(ctx context.Context, cfg *types.Config) error {
 	url, err := gcloud.GetWorkstationURL(ctx, cfg)
@@ -73,9 +78,4 @@ var launchCmd = &cobra.Command{
 		}
 		return err
 	},
-}
-
-func init() {
-	rootCmd.AddCommand(launchCmd)
-	launchCmd.Flags().IntVarP(&launchPort, "port", "p", 80, "The workstation port to use")
 }

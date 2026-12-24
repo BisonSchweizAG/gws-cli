@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strconv"
 	"time"
@@ -73,7 +74,7 @@ func (c *Config) Validate() error {
 	validate := validator.New(validator.WithRequiredStructEnabled())
 
 	validate.RegisterStructValidation(func(sl validator.StructLevel) {
-		f, ok := sl.Current().Interface().(File)
+		f, ok := reflect.TypeAssert[File](sl.Current())
 		if !ok {
 			return
 		}

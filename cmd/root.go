@@ -23,6 +23,11 @@ var (
 	flagContext string
 )
 
+func init() {
+	rootCmd.PersistentFlags().StringVar(&flagContext, "ctx", "", "The context to be used")
+	rootCmd.PersistentFlags().StringVar(&flagConfig, "config", types.ConfigFileName, "The config file to be used")
+}
+
 func Execute() {
 	if err := run(); err != nil {
 		os.Exit(1)
@@ -34,11 +39,6 @@ func run() error {
 	defer stop()
 	defer func() { _ = gcloud.CloseClient() }()
 	return rootCmd.ExecuteContext(ctx)
-}
-
-func init() {
-	rootCmd.PersistentFlags().StringVar(&flagContext, "ctx", "", "The context to be used")
-	rootCmd.PersistentFlags().StringVar(&flagConfig, "config", types.ConfigFileName, "The config file to be used")
 }
 
 func readConfig(args ...string) (*types.Config, error) {

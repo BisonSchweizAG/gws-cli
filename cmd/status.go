@@ -139,6 +139,11 @@ var statusCmd = &cobra.Command{
 	},
 }
 
+func init() {
+	rootCmd.AddCommand(statusCmd)
+	statusCmd.Flags().StringP("output", "o", "", "Output format. One of: wide, detail")
+}
+
 // machineTypeColumn is the position of the MACHINE TYPE column (after BOOST),
 // which is only shown in detail output.
 const machineTypeColumn = 4
@@ -270,9 +275,4 @@ func formatDateTime(t *time.Time) string {
 	}
 	//nolint:gosmopolitan // Display time in the user's local timezone
 	return t.Local().Format("02.01.2006 15:04:05")
-}
-
-func init() {
-	rootCmd.AddCommand(statusCmd)
-	statusCmd.Flags().StringP("output", "o", "", "Output format. One of: wide, detail")
 }

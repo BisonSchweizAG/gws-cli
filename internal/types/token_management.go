@@ -66,7 +66,7 @@ func LoadToken() (*oauth2.Token, error) {
 	data, err := os.ReadFile(tokenPath)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil // No token yet
+			return nil, nil //nolint:nilnil // a nil token means no token has been stored yet
 		}
 		return nil, err
 	}

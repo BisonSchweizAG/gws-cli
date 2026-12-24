@@ -173,6 +173,15 @@ var listCmd = &cobra.Command{
 	},
 }
 
+func init() {
+	rootCmd.AddCommand(listCmd)
+	listCmd.Flags().StringP("output", "o", "", "Output format. One of: wide")
+	listCmd.Flags().StringP("sort", "s", "last-started", "Sort by column: name, user, project, config, state, last-started")
+	listCmd.Flags().StringP("filter", "f", "", "Filter workstations by name or user (case-insensitive)")
+	listCmd.Flags().BoolP("running", "r", false, "Show only running workstations")
+	listCmd.Flags().BoolP("never-started", "n", false, "Show only workstations that have never been started")
+}
+
 func formatDate(t *time.Time) string {
 	if t == nil || t.IsZero() {
 		return ""
@@ -206,13 +215,4 @@ func compareDate(a, b *time.Time) int {
 		return 1
 	}
 	return -1
-}
-
-func init() {
-	rootCmd.AddCommand(listCmd)
-	listCmd.Flags().StringP("output", "o", "", "Output format. One of: wide")
-	listCmd.Flags().StringP("sort", "s", "last-started", "Sort by column: name, user, project, config, state, last-started")
-	listCmd.Flags().StringP("filter", "f", "", "Filter workstations by name or user (case-insensitive)")
-	listCmd.Flags().BoolP("running", "r", false, "Show only running workstations")
-	listCmd.Flags().BoolP("never-started", "n", false, "Show only workstations that have never been started")
 }

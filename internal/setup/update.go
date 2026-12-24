@@ -99,7 +99,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.Step = stepProject
 		m.StatusMessage = ""
-		m.applyFilter()
+		m = m.applyFilter()
 		return m, nil
 	case workstationsMsg:
 		m.Workstations = msg
@@ -108,7 +108,7 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		m.Step = stepConfig
 		m.StatusMessage = ""
-		m.applyFilter()
+		m = m.applyFilter()
 		return m, nil
 	case logMsg:
 		m.Logs = append(m.Logs, string(msg))
@@ -279,7 +279,7 @@ func (m Model) updateInputs(msg tea.Msg) tea.Cmd {
 	return tea.Batch(cmds...)
 }
 
-func (m *Model) applyFilter() {
+func (m Model) applyFilter() Model {
 	filter := strings.ToLower(m.FilterInput.Value())
 	m.FilteredItems = nil
 	switch m.Step {
@@ -310,6 +310,7 @@ func (m *Model) applyFilter() {
 	if m.ListCursor >= len(m.FilteredItems) {
 		m.ListCursor = 0
 	}
+	return m
 }
 
 func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -345,7 +346,7 @@ func (m Model) updateList(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	var cmd tea.Cmd
 	m.FilterInput, cmd = m.FilterInput.Update(msg)
-	m.applyFilter()
+	m = m.applyFilter()
 	return m, cmd
 }
 

@@ -13,6 +13,7 @@ import (
 
 type mockPublicKey struct {
 	ssh.PublicKey
+
 	t string
 	m []byte
 }

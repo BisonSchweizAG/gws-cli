@@ -26,7 +26,7 @@ const (
 )
 
 type proxyXMLNode struct {
-	XMLName  xml.Name
+	XMLName  xml.Name       `xml:""`
 	Attrs    []xml.Attr     `xml:",any,attr"`
 	Text     string         `xml:",chardata"`
 	Children []proxyXMLNode `xml:",any"`
