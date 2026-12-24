@@ -58,7 +58,7 @@ type Model struct {
 	ShutdownConfirmRem      int // remaining seconds
 	ShutdownConfirmSelected int // 0=Yes (default), 1=No
 
-	ctx    context.Context //nolint:containedctx
+	ctx    context.Context //nolint:containedctx // bubbletea model needs the context for its commands
 	cancel context.CancelFunc
 
 	LogChan chan string

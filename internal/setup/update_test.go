@@ -63,14 +63,14 @@ func TestApplyFilter(t *testing.T) {
 		{ID: "other", Name: "Other"},
 	}
 	m.FilterInput.SetValue("ALPHA")
-	m.applyFilter()
+	m = m.applyFilter()
 	if len(m.FilteredItems) != 1 || m.FilteredItems[0].title != "Alpha Team (alpha)" {
 		t.Errorf("filtered projects = %#v, want matching project", m.FilteredItems)
 	}
 
 	m.FilterInput.SetValue("")
 	m.ListCursor = 10
-	m.applyFilter()
+	m = m.applyFilter()
 	got := make([]string, 0, len(m.FilteredItems))
 	for _, item := range m.FilteredItems {
 		got = append(got, item.title)
@@ -88,7 +88,7 @@ func TestApplyFilter(t *testing.T) {
 		{Name: "alpha-workstation"},
 	}
 	m.FilterInput.SetValue("BETA")
-	m.applyFilter()
+	m = m.applyFilter()
 	if len(m.FilteredItems) != 1 || m.FilteredItems[0].title != "beta-workstation" {
 		t.Errorf("filtered workstations = %#v, want beta workstation", m.FilteredItems)
 	}
@@ -98,7 +98,7 @@ func TestUpdateListNavigationAndSelection(t *testing.T) {
 	m := newTestModel(t)
 	m.Step = stepProject
 	m.Projects = []gcloud.Project{{ID: "a"}, {ID: "b"}}
-	m.applyFilter()
+	m = m.applyFilter()
 
 	model, _ := m.updateList(tea.KeyPressMsg{Code: tea.KeyDown})
 	m = asSetupModel(t, model)
@@ -120,7 +120,7 @@ func TestUpdateListNavigationAndSelection(t *testing.T) {
 	m.Workstations = []gcloud.Workstation{{
 		Project: "project-id", Region: "us-central1", Cluster: "cluster", Config: "config", Name: "picked",
 	}}
-	m.applyFilter()
+	m = m.applyFilter()
 	model, _ = m.updateList(tea.KeyPressMsg{Code: tea.KeyEnter})
 	m = asSetupModel(t, model)
 	if m.Step != stepForm || m.Inputs[GcloudName].Value() != "picked" {

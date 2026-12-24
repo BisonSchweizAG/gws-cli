@@ -115,6 +115,7 @@ func outFileName(name string) string {
 
 type NamedContext struct {
 	types.Context
+
 	Name         string
 	FileName     string
 	ForwardAgent bool

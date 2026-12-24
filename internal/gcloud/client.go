@@ -217,7 +217,7 @@ func setup(
 
 // GetWorkstationState returns the current state of the configured workstation.
 func GetWorkstationState(ctx context.Context, cfg *types.Config) (workstationspb.Workstation_State, error) {
-	_, _, _, ws, err := setup(ctx, cfg) //nolint:dogsled
+	_, _, _, ws, err := setup(ctx, cfg) //nolint:dogsled // only the workstation is needed here
 	if err != nil {
 		return workstationspb.Workstation_STATE_UNSPECIFIED, fmt.Errorf("failed to get workstation: %w", err)
 	}

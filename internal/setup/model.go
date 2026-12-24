@@ -78,6 +78,7 @@ type (
 
 type Input struct {
 	textinput.Model
+
 	Label string
 	Style lipgloss.Style
 }

@@ -57,7 +57,7 @@ func TestFindChecksum(t *testing.T) {
 	}
 }
 
-//nolint:unparam
+//nolint:unparam // test helper keeps a general signature
 func makeTarGz(t *testing.T, name, content string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
@@ -135,7 +135,7 @@ func newServer(t *testing.T, archiveName string, archive []byte, checksum string
 
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
 
-//nolint:unparam
+//nolint:unparam // test helper keeps a general signature
 func writeExe(t *testing.T, name, content string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), name)

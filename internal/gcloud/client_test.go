@@ -23,6 +23,7 @@ import (
 
 type mockWorkstationsServer struct {
 	workstationspb.UnimplementedWorkstationsServer
+
 	getWorkstationFunc       func(ctx context.Context, req *workstationspb.GetWorkstationRequest) (*workstationspb.Workstation, error)
 	getWorkstationConfigFunc func(ctx context.Context, req *workstationspb.GetWorkstationConfigRequest) (*workstationspb.WorkstationConfig, error)
 }
@@ -537,6 +538,7 @@ func Test_ParseWorkstationName(t *testing.T) {
 // listMockServer supports mocking the list methods for ListProjectWorkstations tests.
 type listMockServer struct {
 	workstationspb.UnimplementedWorkstationsServer
+
 	clusters     []*workstationspb.WorkstationCluster
 	configs      []*workstationspb.WorkstationConfig
 	workstations []*workstationspb.Workstation

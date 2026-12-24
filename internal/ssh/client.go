@@ -322,7 +322,7 @@ func evaluateAuthMethodWithPassphrase(privateKey []byte, privateKeyFile string, 
 func getSSHAgentAuthMethod() (ssh.AuthMethod, error) {
 	sshAuthSock := os.Getenv("SSH_AUTH_SOCK")
 	if sshAuthSock == "" {
-		return nil, nil
+		return nil, nil //nolint:nilnil // nil auth method means no SSH agent is available
 	}
 
 	conn, err := (&net.Dialer{}).DialContext(context.Background(), "unix", sshAuthSock)
@@ -338,7 +338,7 @@ func getSSHAgentAuthMethod() (ssh.AuthMethod, error) {
 	}
 
 	if len(signers) == 0 {
-		return nil, nil
+		return nil, nil //nolint:nilnil // nil auth method means the SSH agent holds no keys
 	}
 
 	return ssh.PublicKeysCallback(agentClient.Signers), nil
